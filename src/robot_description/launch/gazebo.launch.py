@@ -5,13 +5,26 @@ from launch_ros.actions import Node
 from launch.actions import DeclareLaunchArgument, SetEnvironmentVariable, IncludeLaunchDescription
 from ament_index_python.packages import get_package_share_directory
 from launch_ros.parameter_descriptions import ParameterValue
-from launch.substitutions import Command, LaunchConfiguration
+from launch.substitutions import (
+    Command, EqualsSubstitution, IfElseSubstitution, LaunchConfiguration, PathJoinSubstitution,
+)
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 
 
 def generate_launch_description():
 
     robot_description_dir = get_package_share_directory("robot_description")
+
+    world = LaunchConfiguration("world")
+    world_arg = DeclareLaunchArgument(
+        "world", default_value="empty", choices=["empty", "house", "obstacles"],
+        description="Gazebo environment to load."
+    )
+    world_file = IfElseSubstitution(
+        EqualsSubstitution(world, "empty"),
+        "empty.sdf",
+        PathJoinSubstitution([robot_description_dir, "worlds", [world, ".sdf"]]),
+    )
 
     model_arg = DeclareLaunchArgument(
         name="model",
@@ -43,7 +56,7 @@ def generate_launch_description():
             os.path.join(get_package_share_directory("ros_gz_sim"), "launch"),
             "/gz_sim.launch.py"
         ]),
-        launch_arguments=[("gz_args", [" -v 4", " -r", " empty.sdf"])]
+        launch_arguments=[("gz_args", [" -v 4", " -r ", world_file])]
     )
 
     gz_spawn_entity = Node(
@@ -71,6 +84,7 @@ def generate_launch_description():
     )
 
     return LaunchDescription([
+        world_arg,
         model_arg,
         robot_state_publisher,
         gazebo_resource_path,
